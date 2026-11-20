@@ -21,7 +21,7 @@ import cn.yiweiqiu.lessonledger.data.local.entity.SyncLogEntity
         LessonEntity::class,
         SyncLogEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -97,6 +97,16 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE courses ADD COLUMN durationMinutesJson TEXT")
+            }
+        }
+
+        /**
+         * v7 → v8：课次新增「未上课原因」。
+         * 老数据一律空串，汇总里归到「未填原因」，不影响任何既有账目。
+         */
+        val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE lessons ADD COLUMN reason TEXT NOT NULL DEFAULT ''")
             }
         }
     }

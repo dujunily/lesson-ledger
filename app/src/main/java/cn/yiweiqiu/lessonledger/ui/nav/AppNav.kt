@@ -69,6 +69,7 @@ import cn.yiweiqiu.lessonledger.ui.settings.ReminderScreen
 import cn.yiweiqiu.lessonledger.ui.settings.RulesScreen
 import cn.yiweiqiu.lessonledger.ui.settings.SyncSettingsScreen
 import cn.yiweiqiu.lessonledger.ui.stats.PaymentsDetailScreen
+import cn.yiweiqiu.lessonledger.ui.stats.SkipSummaryScreen
 import cn.yiweiqiu.lessonledger.ui.stats.StatsDrill
 import cn.yiweiqiu.lessonledger.ui.stats.StatsScreen
 
@@ -77,6 +78,8 @@ object Routes {
     const val COURSES = "courses"
     const val CHECKIN = "checkin"
     const val STATS = "stats"
+    /** 未上课汇总：近 365 天请假 / 缺勤 / 调课的原因分析 */
+    const val SKIPS = "skips"
     const val MINE = "mine"
     const val CHILDREN = "children"
     const val SETTINGS = "settings"
@@ -223,7 +226,11 @@ fun AppRoot() {
                 composable(Routes.STATS) {
                     StatsScreen(
                         onDrill = { drill -> navController.navigate(Routes.payments(drill)) },
+                        onOpenSkips = { navController.navigate(Routes.SKIPS) },
                     )
+                }
+                composable(Routes.SKIPS) {
+                    SkipSummaryScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Routes.MINE) {
                     MineScreen(

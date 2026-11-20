@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.EventBusy
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -75,6 +77,7 @@ import kotlin.math.abs
 @Composable
 fun StatsScreen(
     onDrill: (StatsDrill) -> Unit = {},
+    onOpenSkips: () -> Unit = {},
     vm: StatsViewModel = hiltViewModel(),
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -86,6 +89,7 @@ fun StatsScreen(
             vm = vm,
             topPadding = topBarInset() + 6.dp,
             onDrill = onDrill,
+            onOpenSkips = onOpenSkips,
             listState = listState,
         )
         GlassTopBar(
@@ -108,6 +112,7 @@ fun StatsContent(
     topPadding: Dp,
     modifier: Modifier = Modifier,
     onDrill: (StatsDrill) -> Unit = {},
+    onOpenSkips: () -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
 ) {
     val ext = LocalExtendedColors.current
@@ -406,6 +411,53 @@ fun StatsContent(
                     Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("导出 CSV 明细")
+                }
+            }
+        }
+
+        // 未上课汇总：不管这一年有没有支出，都可能有一堆没上成的课，
+        // 所以放在 if / else 外面。这一页主线是"钱"，它是"课"的那一面。
+        item(key = "skip-entry") {
+            val scheme = MaterialTheme.colorScheme
+            AppCard(onClick = onOpenSkips) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(scheme.primary.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.EventBusy,
+                            contentDescription = null,
+                            tint = scheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "未上课汇总",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = if (state.skipCount > 0) {
+                                "近一年 ${state.skipCount} 节 · 按原因看哪种最常发生"
+                            } else {
+                                "近一年没有没上的课"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }

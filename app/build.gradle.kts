@@ -28,8 +28,8 @@ android {
         applicationId = "cn.yiweiqiu.lessonledger"
         minSdk = 26
         targetSdk = 35
-        versionCode = 45
-        versionName = "1.0.44"
+        versionCode = 46
+        versionName = "1.0.45"
         resourceConfigurations += listOf("zh", "en")
         val davBase = (project.findProperty("davBase") as String?) ?: "https://dav.jianguoyun.com/dav/"
         buildConfigField("String", "DAV_BASE_URL", "\"$davBase\"")

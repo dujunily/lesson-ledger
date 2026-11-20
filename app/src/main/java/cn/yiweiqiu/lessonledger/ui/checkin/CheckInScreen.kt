@@ -89,6 +89,7 @@ import cn.yiweiqiu.lessonledger.ui.components.isCountMismatch
 import cn.yiweiqiu.lessonledger.ui.components.pageBottomInset
 import cn.yiweiqiu.lessonledger.ui.components.topBarInset
 import cn.yiweiqiu.lessonledger.ui.components.StatusPill
+import cn.yiweiqiu.lessonledger.ui.components.SkipReasonSheet
 import cn.yiweiqiu.lessonledger.ui.components.lessonStatusColor
 import cn.yiweiqiu.lessonledger.ui.forms.LessonFormSheet
 import cn.yiweiqiu.lessonledger.ui.theme.LocalExtendedColors
@@ -107,6 +108,9 @@ fun CheckInScreen(
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     var showForm by remember { mutableStateOf(false) }
+    // 待填原因的这节课。请假 / 缺勤 / 调课不是"点一下就完"的动作：
+    // 点的人心里都有个原因，当下不记，过两周就只剩一个"请假 1"了。
+    var reasonFor by remember { mutableStateOf<ReasonTarget?>(null) }
     val ext = LocalExtendedColors.current
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -280,7 +284,25 @@ fun CheckInScreen(
                     DayLessonCard(
                         state = state,
                         onBackToToday = { vm.select(state.today) },
-                        onMark = vm::mark,
+                        onMark = { dayLesson, status, deducted ->
+                            // 「已上」是高频动作，不拦；其余三种先问一句为什么
+                            if (status == LessonStatus.DONE) {
+                                vm.mark(dayLesson.lesson.id, status, deducted)
+                            } else {
+                                reasonFor = dayLesson.toReasonTarget(
+                                    status, deducted, "", applyStatus = true,
+                                )
+                            }
+                        },
+                        onEditReason = { dayLesson ->
+                            reasonFor = dayLesson.toReasonTarget(
+                                status = dayLesson.lesson.status,
+                                deducted = null,
+                                initial = dayLesson.lesson.reason,
+                                // 只改原因：状态、扣课时、打卡时间都不动
+                                applyStatus = false,
+                            )
+                        },
                     )
                 }
                 // 第二块：整月的账，跟着上面的月份一起翻
@@ -336,7 +358,56 @@ fun CheckInScreen(
             },
         )
     }
+
+    reasonFor?.let { target ->
+        SkipReasonSheet(
+            status = target.status,
+            subtitle = target.subtitle,
+            initialReason = target.initial,
+            onDismiss = { reasonFor = null },
+            onConfirm = { reason ->
+                if (target.applyStatus) {
+                    // 状态和原因一起落：两件事本来就是同一次操作，分两次写会多一轮同步
+                    vm.mark(target.lessonId, target.status, target.deductedHalf, reason)
+                } else {
+                    vm.setReason(target.lessonId, reason)
+                }
+                reasonFor = null
+            },
+        )
+    }
 }
+
+/**
+ * 一节课 + 要落的状态，打包成「待填原因」的目标。
+ *
+ * [applyStatus] 必须显式传：不能拿「扣课时是不是 null」来推断 ——
+ * 缺勤的扣数本来就是 null（交给记账规则按课程的时长去算），
+ * 用 null 当作"只改原因"的信号，点缺勤就只写原因、状态原地不动。
+ */
+private fun CheckInViewModel.DayLesson.toReasonTarget(
+    status: LessonStatus,
+    deducted: Long?,
+    initial: String,
+    applyStatus: Boolean,
+) = ReasonTarget(
+    lessonId = lesson.id,
+    status = status,
+    deductedHalf = deducted,
+    subtitle = "${Dates.formatDate(lesson.scheduledAt)} · ${course.courseName}",
+    initial = initial,
+    applyStatus = applyStatus,
+)
+
+private data class ReasonTarget(
+    val lessonId: String,
+    val status: LessonStatus,
+    val deductedHalf: Long?,
+    val subtitle: String,
+    val initial: String,
+    /** true = 保存时连状态一起改；false = 只补/改原因 */
+    val applyStatus: Boolean,
+)
 
 /**
  * 整月的上课汇总：先看这个月一共上了多少节，再往下按课程拆开。
@@ -800,6 +871,8 @@ private fun Modifier.collapsingHeight(heightPx: () -> Float): Modifier = this.th
 private fun DayLessonRow(
     dayLesson: CheckInViewModel.DayLesson,
     onMark: (LessonStatus, Long?) -> Unit,
+    /** 已落定的课点状态带进来，给这节课补/改原因 */
+    onEditReason: () -> Unit,
 ) {
     val lesson = dayLesson.lesson
     val course = dayLesson.course
@@ -896,7 +969,12 @@ private fun DayLessonRow(
                 )
             }
 
-            else -> SettledBanner(status = lesson.status, deductedHalf = lesson.deductedHalf)
+            else -> SettledBanner(
+                status = lesson.status,
+                deductedHalf = lesson.deductedHalf,
+                reason = lesson.reason,
+                onClick = onEditReason,
+            )
         }
         Spacer(Modifier.height(8.dp))
         // 次级动作：当前状态那枚不再给（已经是它了），其余都能一键改过去。
@@ -919,7 +997,12 @@ private fun DayLessonRow(
  * 后面跟一句这一节的账怎么算——请了假到底扣不扣课时，是用户最想知道的那句。
  */
 @Composable
-private fun SettledBanner(status: LessonStatus, deductedHalf: Long) {
+private fun SettledBanner(
+    status: LessonStatus,
+    deductedHalf: Long,
+    reason: String,
+    onClick: () -> Unit,
+) {
     val color = lessonStatusColor(status)
     val icon = when (status) {
         LessonStatus.LEAVE -> Icons.Rounded.EventBusy
@@ -935,34 +1018,47 @@ private fun SettledBanner(status: LessonStatus, deductedHalf: Long) {
         LessonStatus.RESCHEDULED -> "这节课改到别的时间上"
         else -> "这节课不用上了"
     }
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(color.copy(alpha = 0.15f))
             .border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+            // 整条可点：状态和账怎么算已经定了，这条带子上还能改的就只剩原因
+            .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = status.label,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = color,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.height(5.dp))
+        // 原因是这条带子的第二行：写过的直接摊开，没写的给一句可点的提示。
+        // 「记了状态却没记为什么」是这套账最容易漏的一环，漏了汇总就只剩干巴巴的次数。
         Text(
-            text = status.label,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = color,
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = hint,
+            text = if (reason.isBlank()) "点这里补一句原因 ›" else "原因：$reason",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            color = if (reason.isBlank()) color else MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -978,7 +1074,8 @@ private fun DayLessonCard(
     state: CheckInViewModel.UiState,
     modifier: Modifier = Modifier,
     onBackToToday: () -> Unit,
-    onMark: (String, LessonStatus, Long?) -> Unit,
+    onMark: (CheckInViewModel.DayLesson, LessonStatus, Long?) -> Unit,
+    onEditReason: (CheckInViewModel.DayLesson) -> Unit,
 ) {
     AppCard(modifier = modifier, contentPadding = PaddingValues(0.dp)) {
         DayHeaderRow(
@@ -996,7 +1093,8 @@ private fun DayLessonCard(
                 }
                 DayLessonRow(
                     dayLesson = dayLesson,
-                    onMark = { status, deducted -> onMark(dayLesson.lesson.id, status, deducted) },
+                    onMark = { status, deducted -> onMark(dayLesson, status, deducted) },
+                    onEditReason = { onEditReason(dayLesson) },
                 )
             }
         }

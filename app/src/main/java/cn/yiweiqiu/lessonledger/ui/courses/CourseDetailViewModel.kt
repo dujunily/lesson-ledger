@@ -193,8 +193,18 @@ class CourseDetailViewModel @Inject constructor(
         viewModelScope.launch { repo.settleLessons(courseId, lessonsHalf, note) }
     }
 
-    fun setLessonStatus(lessonId: String, status: LessonStatus, deductedHalf: Long? = null) {
-        viewModelScope.launch { repo.setLessonStatus(lessonId, status, deductedHalf) }
+    fun setLessonStatus(
+        lessonId: String,
+        status: LessonStatus,
+        deductedHalf: Long? = null,
+        reason: String = "",
+    ) {
+        viewModelScope.launch { repo.setLessonStatus(lessonId, status, deductedHalf, reason = reason) }
+    }
+
+    /** 只补 / 改没上课的原因，状态和扣课时不动 */
+    fun setLessonReason(lessonId: String, reason: String) {
+        viewModelScope.launch { repo.setLessonReason(lessonId, reason) }
     }
 
     fun addLesson(form: LessonFormData) {
@@ -219,6 +229,7 @@ class CourseDetailViewModel @Inject constructor(
                     status = form.status,
                     deductedHalf = form.deductedHalf,
                     note = form.note,
+                    reason = form.reason,
                     durationMinutes = minutes,
                 )
             }
@@ -256,6 +267,7 @@ class CourseDetailViewModel @Inject constructor(
                     note = form.note.trim().takeIf { it.isNotBlank() },
                     // 实际上了 90 分钟 / 2 小时的话，把那天那条记录的时长也改过来
                     durationMinutes = form.durationMinutes,
+                    reason = form.reason,
                 )
             } else {
                 repo.addLesson(
@@ -265,6 +277,7 @@ class CourseDetailViewModel @Inject constructor(
                     status = form.status,
                     deductedHalf = form.deductedHalf,
                     note = form.note,
+                    reason = form.reason,
                     durationMinutes = form.durationMinutes
                         ?: courseOf(form.courseId)?.durationOn(form.date) ?: 60,
                 )

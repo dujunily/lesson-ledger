@@ -87,6 +87,7 @@ import cn.yiweiqiu.lessonledger.ui.components.ChipSelector
 import cn.yiweiqiu.lessonledger.ui.components.DateField
 import cn.yiweiqiu.lessonledger.ui.components.FieldLabel
 import cn.yiweiqiu.lessonledger.ui.components.TimeField
+import cn.yiweiqiu.lessonledger.ui.components.skipReasonOptions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.math.ceil
@@ -887,6 +888,8 @@ data class LessonFormData(
     val status: LessonStatus,
     val deductedHalf: Long,
     val note: String,
+    /** 没上课的原因（状态是请假 / 缺勤 / 调课 / 取消时填），已上 / 待上恒为空 */
+    val reason: String = "",
 )
 
 /**
@@ -946,6 +949,8 @@ fun LessonFormSheet(
         if (initial != null) Lessons.format(initial.deductedHalf.coerceAtLeast(0)) else "1",
     )
     var note by rememberDraftText(draftKey, "note", initial?.note ?: "")
+    // 原因跟状态走：这里选「请假 / 缺勤 / 调课」时顺手就能写清为什么
+    var reason by rememberDraftText(draftKey, "reason", initial?.reason ?: "")
     // 上课时长（分钟）：留空 = 跟随课程。编辑时带这节课实际上的时长，
     // 新建时按「这门课在那天的时长」预填（平时 60、周末 90 这种才不会填错）
     var durationText by rememberDraftText(
@@ -1008,6 +1013,8 @@ fun LessonFormSheet(
                     status = status,
                     deductedHalf = parsedHalf,
                     note = note,
+                    // 状态改回已上 / 待上时把原因清掉，别让一条上完的课还挂着"孩子生病"
+                    reason = if (status == LessonStatus.DONE || status == LessonStatus.PENDING) "" else reason,
                 )
             )
             // 已经存进去了，草稿清掉；只是关掉不清，下次打开还能接着填
@@ -1067,6 +1074,25 @@ fun LessonFormSheet(
             selected = setOf(statusName),
             onToggle = { statusName = it },
         )
+        // 只有"没上课"才需要原因。已上 / 待上时不显示，省得表单多出一格没用的输入框。
+        if (status != LessonStatus.DONE && status != LessonStatus.PENDING) {
+            Gap(14)
+            FieldLabel("没上课的原因")
+            val reasonOptions = skipReasonOptions(status)
+            ChipSelector(
+                options = reasonOptions.map { it to it },
+                selected = if (reason in reasonOptions) setOf(reason) else emptySet(),
+                onToggle = { key -> reason = if (reason == key) "" else key },
+            )
+            Gap(12)
+            AppTextField(
+                value = reason,
+                onValueChange = { reason = it },
+                label = "原因",
+                supportingText = "会进「未上课汇总」，按原因看哪种情况最常发生",
+                singleLine = false,
+            )
+        }
         Gap(14)
         AppTextField(
             value = lessonsText,

@@ -2,6 +2,7 @@ package cn.yiweiqiu.lessonledger.ui.stats
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cn.yiweiqiu.lessonledger.core.Dates
 import cn.yiweiqiu.lessonledger.data.repo.LedgerRepository
 import cn.yiweiqiu.lessonledger.domain.Category
 import cn.yiweiqiu.lessonledger.domain.Child
@@ -45,6 +46,8 @@ class StatsViewModel @Inject constructor(
         val children: List<Child> = emptyList(),
         val selectedChildId: String? = null,
         val result: StatsResult? = null,
+        /** 近 365 天没上成的节数，给「未上课汇总」入口做副标题 */
+        val skipCount: Int = 0,
     )
 
     val uiState = combine(repo.data, periodFlow, childFlow) { data, period, childId ->
@@ -53,6 +56,13 @@ class StatsViewModel @Inject constructor(
             children = data.children,
             selectedChildId = childId,
             result = StatsCalc.compute(data, period, childId),
+            skipCount = data.lessons.count { lesson ->
+                !lesson.deleted &&
+                    lesson.status in SkipSummaryViewModel.SKIP_STATUSES &&
+                    // 同样不卡上界：提前请假的下周课也算"没上成"
+                    Dates.toDate(lesson.scheduledAt) >=
+                    Dates.today().minusDays(SkipSummaryViewModel.WINDOW_DAYS.toLong())
+            },
         )
     }
         .flowOn(Dispatchers.Default)

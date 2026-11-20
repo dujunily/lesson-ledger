@@ -198,8 +198,13 @@ class CheckInViewModel @Inject constructor(
         if (monthFlow.value != m) monthFlow.value = m
     }
 
-    fun mark(lessonId: String, status: LessonStatus, deductedHalf: Long?) {
-        viewModelScope.launch { repo.setLessonStatus(lessonId, status, deductedHalf) }
+    fun mark(lessonId: String, status: LessonStatus, deductedHalf: Long?, reason: String = "") {
+        viewModelScope.launch { repo.setLessonStatus(lessonId, status, deductedHalf, reason = reason) }
+    }
+
+    /** 只补 / 改没上课的原因，状态和扣课时都不动 */
+    fun setReason(lessonId: String, reason: String) {
+        viewModelScope.launch { repo.setLessonReason(lessonId, reason) }
     }
 
     fun addLesson(form: LessonFormData) {
@@ -211,6 +216,7 @@ class CheckInViewModel @Inject constructor(
                 status = form.status,
                 deductedHalf = form.deductedHalf,
                 note = form.note,
+                reason = form.reason,
                 // 时长优先用表单里填的（用户可能实际上了 90 分钟 / 2 小时），
                 // 没填才跟那天走：这门课周末是 90 分钟的话，补周末的课就记 90
                 durationMinutes = form.durationMinutes

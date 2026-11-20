@@ -239,6 +239,7 @@ class HomeViewModel @Inject constructor(
                 status = form.status,
                 deductedHalf = form.deductedHalf,
                 note = form.note,
+                reason = form.reason,
                 // 时长优先用表单里填的（实际上了 90 分钟 / 2 小时），没填才按那天所属星期几取
                 durationMinutes = form.durationMinutes
                     ?: uiState.value.activeCourses
