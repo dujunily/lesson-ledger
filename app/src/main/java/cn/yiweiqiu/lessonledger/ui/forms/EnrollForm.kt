@@ -146,7 +146,9 @@ fun EnrollFormSheet(
             initialCourse?.let { putAll(it.seedDurations()) }
         }
     }
-    var duration by remember { mutableStateOf((initialCourse?.durationMinutes ?: 60).toString()) }
+    // 「1 课时 = 多少分钟」：扣课时的折算基准。和下面「每天几点上、上多久」是两件事，
+    // 所以单独一格，不跟着按天的时长走（否则按天配了 90 就会把基准也带成 90）。
+    var unitMinutes by remember { mutableStateOf((initialCourse?.durationMinutes ?: 60).toString()) }
     var threshold by remember {
         mutableStateOf((initialCourse?.warningThreshold ?: defaultThreshold).toString())
     }
@@ -205,7 +207,7 @@ fun EnrollFormSheet(
         perDayTimes.putAll(c.seedTimes())
         perDayDurations.clear()
         perDayDurations.putAll(c.seedDurations())
-        duration = c.durationMinutes.toString()
+        unitMinutes = c.durationMinutes.toString()
         threshold = c.warningThreshold.toString()
         remindBefore = c.remindBeforeMinutes
         if (option.lastLessonsHalf > 0) lessonsBought = Lessons.format(option.lastLessonsHalf)
@@ -262,8 +264,9 @@ fun EnrollFormSheet(
             // 老字段（startTime / durationMinutes）只是兜底：取第一个配好的上课日，
             // 保证它永远等于「这门课实际怎么上」，不会再留一个和每天配置打架的名义默认值。
             val fallbackTime = selectedDays.firstNotNullOfOrNull { dayTimes[it] } ?: startTime
-            val fallbackDuration = selectedDays.firstNotNullOfOrNull { dayDurations[it] }
-                ?: duration.toIntOrNull() ?: 60
+            // 折算基准只认「1 课时 = X 分钟」那一格，不再从按天的时长里回推，
+            // 免得「周四 90 / 周六 120 但 1 节按 60 算」的课一存就被冲成 90。
+            val baseMinutes = unitMinutes.toIntOrNull()?.takeIf { it > 0 } ?: 60
             val draft = CourseDraft(
                 orgName = trimmedOrg,
                 courseName = courseName,
@@ -274,7 +277,7 @@ fun EnrollFormSheet(
                 startTime = fallbackTime,
                 // 按天的上课时间：只存勾着的那几天，全空就是 null
                 startTimesJson = encodeStartTimes(dayTimes),
-                durationMinutes = fallbackDuration,
+                durationMinutes = baseMinutes,
                 // 按天的时长也只存勾着的那几天，全空就是 null
                 durationMinutesJson = encodeDurations(dayDurations),
                 warningThreshold = threshold.toIntOrNull() ?: defaultThreshold,
@@ -543,6 +546,18 @@ fun EnrollFormSheet(
                 title = if (matched == null) "什么时候上课" else "新一期的课表",
                 hint = "不知道可以先跳过，之后在课程里补",
             )
+            // 折算基准单独一格：和「每天几点上、上多久」解耦，
+            // 否则按天配了 90 分钟，基准也会跟着变 90，90 分钟就只扣 1 节了。
+            FieldLabel("课时折算")
+            AppTextField(
+                value = unitMinutes,
+                onValueChange = { unitMinutes = it.filter { ch -> ch.isDigit() }.take(3) },
+                label = "1 课时 = ",
+                suffix = "分钟",
+                keyboardType = KeyboardType.Number,
+                supportingText = "决定扣多少：填 60，一次上 90 分钟就扣 1.5 节；填 90，上 90 分钟正好 1 节。",
+            )
+            Gap(14)
             FieldLabel("每周上课日（可多选）")
             ChipSelector(
                 options = Dates.weekdayNames.mapIndexed { index, label ->
@@ -567,9 +582,10 @@ fun EnrollFormSheet(
             Gap(10)
             Text(
                 text = if (selectedWeekdays.isEmpty()) {
-                    "勾选上面的上课日，再给这几天各配一次时间和时长。"
+                    "勾选上课日，再给这几天各配一次时间和时长。"
                 } else {
-                    "每天的上课时间与单节时长各配一次。时间留空 = 那天时间不固定（接龙、临时约课），不会自动排课。"
+                    "这里填「那天几点上、上多久」，只用来排课和预填打卡，不影响扣多少节。" +
+                        "时间留空 = 那天时间不固定（接龙、临时约课），不会自动排课。"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -196,6 +196,22 @@ fun CourseDetailContent(
                             modifier = Modifier.padding(vertical = 12.dp),
                             color = MaterialTheme.colorScheme.outlineVariant,
                         )
+                        // 扣课时怎么算，摆到明面上：英语课一次 90 分钟扣 1.5 节、
+                        // 街舞课 90 分钟只扣 1 节，差别全在这一行，以前没地方看，只能靠反推
+                        KeyValueRow("课时折算", "1 节 = ${course.durationMinutes} 分钟")
+                        run {
+                            val perDay = course.durations
+                            if (perDay.isNotEmpty() &&
+                                perDay.values.any { it != course.durationMinutes }
+                            ) {
+                                KeyValueRow(
+                                    "排课时长",
+                                    perDay.entries.sortedBy { it.key }
+                                        .joinToString(" · ") { (d, m) -> "${Dates.weekdayNames[d]} $m 分" },
+                                    valueColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         KeyValueRow("有效单价", "${Money.format(stats.unitPriceCents)} / 节")
                         // 累计已付写「交了多少」而不是净额：退过费的课也要能看出当初交了 2760
                         KeyValueRow("累计已付", Money.format(stats.grossPaidCents))

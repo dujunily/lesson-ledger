@@ -290,7 +290,11 @@ fun CourseFormSheet(
     val perDayDurations = remember {
         mutableStateMapOf<Int, Int>().apply { initial?.let { putAll(it.seedDurations()) } }
     }
-    var duration by rememberDraftText(draftKey, "duration", (initial?.durationMinutes ?: 60).toString())
+    // 「1 课时 = 多少分钟」：扣课时用的折算基准，和「每天上多久」是两件事。
+    // 以前它由「单节时长」输入框直接写；改成一课多天各配一行之后输入框被删了，
+    // 基准却还在当分母用 —— 于是谁都看不见它、也改不了它，
+    // 保存时还会被「第一个配了时长的上课日」冲掉。
+    var unitMinutes by rememberDraftText(draftKey, "duration", (initial?.durationMinutes ?: 60).toString())
     var threshold by rememberDraftText(
         draftKey,
         "threshold",
@@ -319,8 +323,10 @@ fun CourseFormSheet(
             // 统一时间/时长不再由用户填，老字段只做兜底：取第一个配好的上课日，
             // 保证它和「每天实际怎么上」永远一致，不会留个互相矛盾的默认值
             val fallbackTime = selectedDays.firstNotNullOfOrNull { dayTimes[it] } ?: startTime
-            val fallbackDuration = selectedDays.firstNotNullOfOrNull { dayDurations[it] }
-                ?: duration.toIntOrNull() ?: 60
+            // 折算基准只认用户在上面「1 课时 = X 分钟」里填的值，不再从「每天上多久」里猜 ——
+            // 否则像英语课那种「周四 90 / 周六 120，但 1 节按 60 算」的课，
+            // 光打开表单点保存就会把基准冲成 90，之后 90 分钟只扣 1 节。
+            val baseMinutes = unitMinutes.toIntOrNull()?.takeIf { it > 0 } ?: 60
             onSave(
                 CourseFormData(
                     orgName = orgName.trim(),
@@ -332,7 +338,7 @@ fun CourseFormSheet(
                     startTime = fallbackTime,
                     // 按天的上课时间：只存勾着的那几天，全空就是 null
                     startTimesJson = encodeStartTimes(dayTimes),
-                    durationMinutes = fallbackDuration,
+                    durationMinutes = baseMinutes,
                     // 按天的时长同样只存勾着的那几天，全空就是 null
                     durationMinutesJson = encodeDurations(dayDurations),
                     warningThreshold = threshold.toIntOrNull() ?: defaultThreshold,
@@ -390,6 +396,18 @@ fun CourseFormSheet(
         Gap(12)
         AppTextField(value = location, onValueChange = { location = it }, label = "上课地点", placeholder = "选填")
         Gap(14)
+        // 折算基准单独占一格：它决定「上多久扣多少」，和下面「每天几点上、上多久」无关。
+        // 不放在上课日里面，是因为没勾任何上课日的课也必须有地方能设这个值。
+        FieldLabel("课时折算")
+        AppTextField(
+            value = unitMinutes,
+            onValueChange = { unitMinutes = it.filter { ch -> ch.isDigit() }.take(3) },
+            label = "1 课时 = ",
+            suffix = "分钟",
+            keyboardType = KeyboardType.Number,
+            supportingText = "决定扣多少：填 60，一次上 90 分钟就扣 1.5 节；填 90，上 90 分钟正好 1 节。",
+        )
+        Gap(14)
         FieldLabel("每周上课日（可多选）")
         ChipSelector(
             options = weekdayOptions,
@@ -412,9 +430,10 @@ fun CourseFormSheet(
         Gap(10)
         Text(
             text = if (selectedWeekdays.isEmpty()) {
-                "勾选上面的上课日，再给这几天各配一次时间和时长。"
+                "勾选上课日，再给这几天各配一次时间和时长。"
             } else {
-                "每天的上课时间与单节时长各配一次。时间留空 = 那天时间不固定（接龙、临时约课），不会自动排课。"
+                "这里填「那天几点上、上多久」，只用来排课和预填打卡，不影响扣多少节。" +
+                    "时间留空 = 那天时间不固定（接龙、临时约课），不会自动排课。"
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
