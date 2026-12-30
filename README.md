@@ -7,6 +7,10 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
 </p>
 
+<p align="center">
+  <img src="docs/hero.png" alt="课时簿">
+</p>
+
 > 记录孩子上了哪些课外班、每次交多少钱、还剩多少节课、这笔钱到底值不值。
 
 一个**纯本地优先**的安卓记账 App。数据默认只存在你的手机里；要换手机或两台设备共用一份账本时，
