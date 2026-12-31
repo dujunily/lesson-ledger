@@ -22,16 +22,14 @@
   <tr>
     <td align="center"><img src="docs/screenshots/01-today.webp" width="215"><br><sub><b>今天</b>　今天几节课、本周进度、接下来七天</sub></td>
     <td align="center"><img src="docs/screenshots/02-courses.webp" width="215"><br><sub><b>课程</b>　剩余课时、待消耗金额、下次上课</sub></td>
-    <td align="center"><img src="docs/screenshots/03-course-detail.webp" width="215"><br><sub><b>详情</b>　有效单价、FIFO 批次、缴费与上课记录</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/04-checkin.webp" width="215"><br><sub><b>打卡</b>　月历；请假、调课、缺勤各有颜色</sub></td>
     <td align="center"><img src="docs/screenshots/05-stats.webp" width="215"><br><sub><b>统计</b>　支出、近 6 月柱状图、科目占比</sub></td>
     <td align="center"><img src="docs/screenshots/07-settings.webp" width="215"><br><sub><b>设置</b>　外观、上课提醒、同步、备份</sub></td>
   </tr>
 </table>
 
-> 截图全部是内置的**演示数据**（示例孩子「明明」、示例课程「钢琴一对一」「游泳私教」），
+> 截图为按页面布局生成的**演示图**（示例孩子「小满」、示例课程「钢琴一对一」「游泳私教」「围棋启蒙」），
 > 不含任何真实账本内容。
 
 <br>
